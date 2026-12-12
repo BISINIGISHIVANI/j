@@ -18,6 +18,21 @@ const starIcon = `<svg class="star-ico" viewBox="0 0 24 24"><polygon points="${s
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 
+// Add collage-1.jpg through collage-9.jpg to src/assets. PNG, WebP and AVIF also work.
+const collagePhotos = import.meta.glob<string>('./assets/collage-*.{jpg,jpeg,png,webp,avif}', {
+  eager: true,
+  import: 'default',
+  query: '?url',
+})
+const collageTiles = Array.from({ length: 9 }, (_, index) => {
+  const number = index + 1
+  const photo = Object.entries(collagePhotos).find(([path]) =>
+    path.startsWith(`./assets/collage-${number}.`),
+  )?.[1]
+
+  return `<div class="collage-tile">${photo ? `<img src="${photo}" alt="">` : `<span>${number}</span>`}</div>`
+}).join('')
+
 app.innerHTML = `
   <div class="sparkles" aria-hidden="true"></div>
 
@@ -29,7 +44,19 @@ app.innerHTML = `
     </nav>
   </header>
 
-  <section class="hero" id="top">
+  <section class="collage-cover" id="top" aria-label="Jashu’s 23rd birthday collage">
+    <div class="collage-sticky">
+      <div class="collage-art" aria-hidden="true">
+        <div class="collage-panels">${collageTiles}</div>
+        <div class="collage-title">
+          <span class="collage-age">XXIII</span>
+          <span class="collage-name">${config.name}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="hero">
     <div class="hero-sticky">
       <div class="layers">
         ${shots
@@ -121,9 +148,18 @@ app.innerHTML = `
         <div><b data-u="s">0</b><span>Secs</span></div>
       </div>
       <p class="today-msg">It's your day! 🎂</p>
-      <h2>Make a wish</h2>
-      <p class="wish-text">${config.wish}</p>
-      <button class="wish-btn" type="button">Blow the candles 🎂</button>
+      <div class="candle-game">
+        <p id="candle-instructions">Can you put out the candle? Give it a tap.</p>
+        <button class="candle" type="button" aria-label="Try to put out the candle" aria-describedby="candle-instructions">
+          <span class="candle-flame" aria-hidden="true"></span>
+          <span class="candle-wick" aria-hidden="true"></span>
+          <span class="candle-wax" aria-hidden="true"></span>
+        </button>
+        <p class="candle-result" role="status"></p>
+        <div class="secret-ribbon" hidden>
+          <p><strong>Secret message</strong> · Jashu, meeting you was one of those little surprises that made my days brighter. I hope 23 brings you plenty of reasons to smile, starting with this stubborn candle. Happy birthday! ♡</p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -145,6 +181,8 @@ document.querySelector<HTMLElement>('.sparkles')!.innerHTML = Array.from({ lengt
 
 /* ---------- Hero: zoom into the J★, photos change inside, then his photo ---------- */
 const hero = document.querySelector<HTMLElement>('.hero')!
+const cover = document.querySelector<HTMLElement>('.collage-cover')!
+const coverViewport = document.querySelector<HTMLElement>('.collage-sticky')!
 const svg = document.querySelector<SVGSVGElement>('.mask-svg')!
 const intro = document.querySelector<HTMLElement>('.intro')!
 const final = document.querySelector<HTMLElement>('.hero-final')!
@@ -173,8 +211,13 @@ function setOrigin() {
 }
 
 function onScroll() {
+  const fadeDistance = cover.offsetHeight - coverViewport.offsetHeight
+  const fade = clamp(-cover.getBoundingClientRect().top / Math.max(fadeDistance, 1))
+  cover.style.setProperty('--panels-opacity', String(1 - clamp(fade / 0.86)))
+  cover.style.setProperty('--title-opacity', String(1 - clamp((fade - 0.18) / 0.82)))
+
   const max = hero.offsetHeight - innerHeight
-  const p = clamp(scrollY / max)
+  const p = clamp(-hero.getBoundingClientRect().top / max)
   const zoom = clamp(p / 0.55)
   svg.style.transform = `scale(${1 + Math.pow(zoom, 3) * 130})`
   svg.style.opacity = String(1 - clamp((p - 0.42) / 0.13))
@@ -185,7 +228,7 @@ function onScroll() {
   const f = clamp((p - 0.55) / 0.2)
   final.style.opacity = String(f)
   final.style.transform = `translateY(${(1 - f) * 30}px)`
-  nav.classList.toggle('solid', scrollY > max)
+  nav.classList.toggle('solid', p === 1)
 }
 
 /* ---------- Photo that grows to full screen ---------- */
@@ -359,4 +402,33 @@ function tick() {
   }
 }
 
-document.querySelector('.wish-btn')!.addEventListener('click', burst)
+const candle = document.querySelector<HTMLButtonElement>('.candle')!
+const candleResult = document.querySelector<HTMLElement>('.candle-result')!
+const secretRibbon = document.querySelector<HTMLElement>('.secret-ribbon')!
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+const secretAttempt = 23
+let candleAttempts = 0
+
+candle.addEventListener('click', () => {
+  if (candle.classList.contains('flicker')) return
+
+  candleAttempts += 1
+  if (candleAttempts === secretAttempt) {
+    secretRibbon.hidden = false
+    candleResult.textContent = `The candle is still glowing! ${secretRibbon.textContent?.trim() ?? ''}`
+    candleResult.classList.add('candle-announcement')
+  } else if (candleAttempts < secretAttempt) {
+    candleResult.textContent = `${candleAttempts} / ${secretAttempt} · ${candleAttempts === 1 ? 'The flame bounced back.' : 'Still glowing.'}`
+  }
+
+  if (reducedMotion.matches) return
+  candle.classList.add('flicker')
+})
+
+candle.addEventListener('animationend', (event) => {
+  if (event.animationName !== 'candle-flicker') return
+  candle.classList.remove('flicker')
+  if (candleAttempts === secretAttempt && !reducedMotion.matches) burst()
+})
+
+reducedMotion.addEventListener('change', () => candle.classList.remove('flicker'))

@@ -38,8 +38,6 @@ export const config = {
   meetEyebrow: 'A little note',
   meetTitle: 'Really happy I met you',
   meetText: 'Meeting you has been such a nice surprise. Thank you for the smiles and the easy conversations.',
-
-  wish: "Happy birthday, Jashu! I hope this year brings you lots of happiness, good health and everything you're hoping for. Keep smiling, it suits you.",
 }
 
 export type Shot = { title: string; text: string } & Pic
